@@ -1,7 +1,3 @@
-"""Uniformly random legal-action baseline."""
-
-from __future__ import annotations
-
 import random
 
 from src.action import Action
