@@ -1,17 +1,16 @@
 import random
-
+from typing import Optional
 from src.action import Action
-from src.engine import HanabiState
-from .base import BaseAgent
+from src.agents.base import BaseAgent, AgentObservation
 
 
 class RandomAgent(BaseAgent):
-    def __init__(self, player_id: int, num_players: int = 2, seed: int | None = None):
-        super().__init__(player_id, num_players)
+    """Uniformly samples from legal actions."""
+
+    def __init__(self, player_id: int, num_players: int, seed: Optional[int] = None):
+        super().__init__(player_id=player_id, num_players=num_players)
         self.rng = random.Random(seed)
 
-    def choose_action(self, game) -> Action:
-        actions = self.legal_actions(game)
-        if not actions:
-            raise RuntimeError("no legal actions are available")
-        return self.rng.choice(actions)
+    def act(self, observation: AgentObservation) -> Action:
+        return self.rng.choice(observation.legal_actions)
+    
