@@ -47,6 +47,8 @@ def create_observation(game: HanabiGame, player_id: int) -> AgentObservation:
 
 def run_single_game(agent_classes: List[Type[BaseAgent]], seed: int) -> GameResult:
     """Executes a single complete Hanabi game headlessly."""
+    random.seed(seed)
+    np.random.seed(seed)
     num_players = len(agent_classes)
     game = HanabiGame(num_players=num_players, seed=seed)
     agents = [agent_cls(player_id=i, num_players=num_players) for i, agent_cls in enumerate(agent_classes)]
@@ -59,7 +61,11 @@ def run_single_game(agent_classes: List[Type[BaseAgent]], seed: int) -> GameResu
         obs = create_observation(game, curr_p)
         action = agents[curr_p].act(obs)
 
-        # Notify agents of hint updates before state mutates
+        # Reject illegal actions before changing any agent beliefs.
+        if action not in obs.legal_actions:
+            raise ValueError(f"Illegal action {action} for player {curr_p}.")
+
+        # Notify all trackers, including the listener, of positive and negative hints.
         if action.action_type == ActionType.REVEAL_COLOR and action.target_player is not None and action.color is not None:
             target = action.target_player
             matches = [i for i, c in enumerate(game.state.hands[target]) if c.color == action.color]
@@ -74,11 +80,44 @@ def run_single_game(agent_classes: List[Type[BaseAgent]], seed: int) -> GameResu
                 if hasattr(a, "tracker"):
                     a.tracker.observe_rank_hint(target, action.rank, matches)
 
+        old_hand_size = len(game.state.hands[curr_p])
+        old_deck_size = len(game.state.deck)
+        old_score = game.state.score
         game.step(action)
+        removed_card = action.action_type in (ActionType.PLAY, ActionType.DISCARD)
+        drew_card = len(game.state.deck) < old_deck_size
+        played_successfully = (
+            game.state.score > old_score if action.action_type == ActionType.PLAY else None
+        )
 
-        # Notify agents of hand adjustments
         for a in agents:
-            a.observe_turn_result(curr_p, action)
+            # A player must never learn the identity of their own replacement card.
+            drawn_card = (
+                game.state.hands[curr_p][-1]
+                if drew_card and a.player_id != curr_p else None
+            )
+            tracker = getattr(a, "tracker", None)
+            # Keep the surviving slot objects (and any pragmatic beliefs) intact.
+            slots = list(tracker.beliefs[curr_p]) if tracker is not None else None
+            a.observe_turn_result(
+                curr_p, action, drawn_card=drawn_card,
+                played_successfully=played_successfully,
+            )
+            if slots is not None and removed_card:
+                # Older agents unconditionally append a slot, even after deck exhaustion.
+                # Also support agents whose callback leaves tracker maintenance to the runner.
+                if len(tracker.beliefs[curr_p]) == old_hand_size and drew_card:
+                    if all(x is y for x, y in zip(tracker.beliefs[curr_p], slots)):
+                        tracker.remove_card(curr_p, action.card_index)
+                        tracker.add_card(curr_p)
+                elif len(tracker.beliefs[curr_p]) == old_hand_size and not drew_card:
+                    if all(x is y for x, y in zip(tracker.beliefs[curr_p], slots)):
+                        tracker.remove_card(curr_p, action.card_index)
+                expected_size = len(game.state.hands[curr_p])
+                while len(tracker.beliefs[curr_p]) > expected_size:
+                    tracker.beliefs[curr_p].pop()
+                while len(tracker.beliefs[curr_p]) < expected_size:
+                    tracker.add_card(curr_p)
 
         turn_count += 1
 
@@ -102,6 +141,9 @@ class BenchmarkRunner:
     def evaluate(self, num_games: int = 1000, max_workers: Optional[int] = None) -> Dict[str, float]:
         if max_workers is None:
             max_workers = min(32, (os.cpu_count() or 1))
+
+        if num_games < 1:
+            raise ValueError("num_games must be positive")
 
         seeds = [self.base_seed + i for i in range(num_games)]
         results: List[GameResult] = []
@@ -130,8 +172,7 @@ class BenchmarkRunner:
 
 
 if __name__ == "__main__":
-    from agents.outer_state import OuterStateAgent
-    from src.agents.random_agent import RandomAgent
+    from src.agents.outer_state import OuterStateAgent
 
     print("Running 100 trials of OuterStateAgent self-play...")
     runner = BenchmarkRunner(agent_classes=[OuterStateAgent, OuterStateAgent], base_seed=42)
