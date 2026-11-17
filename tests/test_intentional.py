@@ -53,7 +53,7 @@ def test_single_attribute_clue_triggers_pragmatic_play():
     fireworks = {c: 0 for c in Color}
 
     # Partner reveals Color.RED on slot 2 only
-    agent.tracker.observe_color_hint(target_player=0, color=Color.RED, matching_indices=[2])
+    agent.tracker.observe_color_hint(target_player=0, color=Color.RED, matched_indices=[2])
     agent.receive_clue_for_self(touched_slots=[2], fireworks=fireworks)
 
     assert 2 in agent.pragmatic_play_queue
@@ -87,7 +87,7 @@ def test_multi_card_clue_disambiguates_highest_playable_probability():
         agent.tracker.beliefs[0][3].apply_color_hint(c, positive=False)
 
     # Partner gives Rank 2 hint touching slots 1 and 3
-    agent.tracker.observe_rank_hint(target_player=0, rank=2, matching_indices=[1, 3])
+    agent.tracker.observe_rank_hint(target_player=0, rank=2, matched_indices=[1, 3])
     agent.receive_clue_for_self(touched_slots=[1, 3], fireworks=fireworks)
 
     assert agent.pragmatic_play_queue == [1]
@@ -111,7 +111,7 @@ def test_low_clue_rank_5_hint_classified_as_critical_save():
     agent._sync_tracker(obs)
 
     # Partner gives Rank 5 hint on slot 0 (chop)
-    agent.tracker.observe_rank_hint(target_player=0, rank=5, matching_indices=[0])
+    agent.tracker.observe_rank_hint(target_player=0, rank=5, matched_indices=[0])
     agent.receive_clue_for_self(touched_slots=[0], fireworks=fireworks)
 
     assert 0 not in agent.pragmatic_play_queue
