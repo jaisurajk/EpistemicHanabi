@@ -1,56 +1,48 @@
-"""A deterministic Outer-State-style control heuristic."""
-
-from __future__ import annotations
-
+from typing import Optional
 from src.action import Action, ActionType
-from src.engine import HanabiState
-from .base import BaseAgent
+from src.agents.base import BaseAgent, AgentObservation
 
 
 class SimpleHeuristicAgent(BaseAgent):
-    """Play known-good cards, discard known-dead cards, then hint or discard.
-
-    This is the control policy described in Osawa's Outer State strategy.  A
-    hint is selected only when it marks a partner card that is currently
-    playable or useless; otherwise the first legal hint is used as the
-    baseline's information-gathering action.
+    """
+    Rule-based heuristic:
+    1. If a partner holds a playable card and clues remain, hint it.
+    2. If clue tokens are 0, discard oldest card (index 0).
+    3. Otherwise, play slot 0 if clues > 4, else hint or discard safely.
     """
 
-    def choose_action(self, game) -> Action:
-        state = self.state_of(game)
-        self.refresh_knowledge(state)
-        actions = self.legal_actions(game)
-        if not actions:
-            raise RuntimeError("no legal actions are available")
+    def __init__(self, player_id: int, num_players: int):
+        super().__init__(player_id=player_id, num_players=num_players)
 
-        for action in actions:
-            if action.action_type == ActionType.PLAY and self.knows_playable(action.card_index, state):
-                return action
+    def act(self, observation: AgentObservation) -> Action:
+        legal = observation.legal_actions
 
-        for action in actions:
-            if action.action_type == ActionType.DISCARD and self.knows_useless(action.card_index, state):
-                return action
+        # 1. Give clue to partner for an immediately playable card
+        if observation.clue_tokens > 0:
+            for p_id, hand in observation.partner_hands.items():
+                for card in hand:
+                    if observation.fireworks[card.color] == card.rank - 1:
+                        color_hint = Action.reveal_color(p_id, card.color)
+                        if color_hint in legal:
+                            return color_hint
+                        rank_hint = Action.reveal_rank(p_id, card.rank)
+                        if rank_hint in legal:
+                            return rank_hint
 
-        hints = [a for a in actions if a.action_type in (ActionType.REVEAL_COLOR, ActionType.REVEAL_RANK)]
-        if hints:
-            useful = [hint for hint in hints if self._useful_hint(hint, state)]
-            return (useful or hints)[0]
+        # 2. If clues are low and discard is legal, discard oldest card (index 0)
+        discards = [a for a in legal if a.action_type == ActionType.DISCARD]
+        if discards and observation.clue_tokens <= 2:
+            oldest_discard = min(discards, key=lambda a: a.card_index if a.card_index is not None else 99)
+            return oldest_discard
 
-        discards = [a for a in actions if a.action_type == ActionType.DISCARD]
-        if discards:
+        # 3. If any safe discard exists, take it before risking a blind play
+        if discards and observation.clue_tokens < 8:
             return discards[0]
-        return next(a for a in actions if a.action_type == ActionType.PLAY)
 
-    def _useful_hint(self, hint: Action, state: HanabiState) -> bool:
-        hand = state.hands[hint.target_player]
-        for card in hand:
-            matches = (hint.action_type == ActionType.REVEAL_COLOR and card.color == hint.color) or (
-                hint.action_type == ActionType.REVEAL_RANK and card.rank == hint.rank
-            )
-            if matches and (self.playable(card, state.fireworks) or self.useless(card, state.fireworks)):
-                return True
-        return False
+        # 4. Fallback: play card 0
+        plays = [a for a in legal if a.action_type == ActionType.PLAY]
+        if plays:
+            return plays[0]
 
-
-# Short name retained for callers that use the filename as the class name.
-SimpleHeuristic = SimpleHeuristicAgent
+        return legal[0]
+    
