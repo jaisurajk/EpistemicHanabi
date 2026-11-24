@@ -15,7 +15,7 @@ class PragmaticListener:
     even when the card's exact identity is not 100% deductively determined.
     """
 
-    def __init__(self, play_confidence_threshold: float = 0.5):
+    def __init__(self, play_confidence_threshold: float = 0.35):
         self.play_confidence_threshold = play_confidence_threshold
 
     def _playable_probability(

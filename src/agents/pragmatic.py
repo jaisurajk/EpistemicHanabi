@@ -25,9 +25,9 @@ class GriceanClueScorer:
     def __init__(
         self,
         play_reward: float = 10.0,
-        critical_save_reward: float = 8.0,
+        critical_save_reward: float = 6.0,
         redundant_penalty: float = -5.0,
-        irrelevant_penalty: float = -2.0,
+        irrelevant_penalty: float = -4.0,
     ):
         self.play_reward = play_reward
         self.critical_save_reward = critical_save_reward
