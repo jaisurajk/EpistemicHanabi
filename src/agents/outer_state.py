@@ -80,8 +80,8 @@ class OuterStateAgent(BaseAgent):
                         if knowledge.is_determined and knowledge.determined_card == card:
                             continue  # Partner already knows this card
 
-                        rank_known = knowledge.known_rank == card.rank
-                        color_known = knowledge.known_color == card.color
+                        rank_known = bool(np.sum(knowledge.matrix.any(axis=0)) == 1)
+                        color_known = bool(np.sum(knowledge.matrix.any(axis=1)) == 1)
                         rank_hint = Action.reveal_rank(p_id, card.rank)
                         color_hint = Action.reveal_color(p_id, card.color)
 
@@ -100,7 +100,9 @@ class OuterStateAgent(BaseAgent):
                     partner_beliefs = self.tracker.beliefs[p_id]
                     for idx, card in enumerate(hand):
                         if card.rank == 5 and observation.fireworks[card.color] < 5:
-                            if partner_beliefs[idx].known_rank != 5:
+                            knowledge = partner_beliefs[idx]
+                            rank_known = bool(np.sum(knowledge.matrix.any(axis=0)) == 1)
+                            if not rank_known:
                                 save_hint = Action.reveal_rank(p_id, 5)
                                 if save_hint in legal:
                                     return save_hint
