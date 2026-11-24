@@ -21,12 +21,10 @@ class OuterStateAgent(BaseAgent):
         """Syncs card exhaustion with all visible cards on the table and partner hands."""
         visible: List[Card] = list(observation.discard_pile)
 
-        # Collect cards from completed firework stacks
         for color, top_rank in observation.fireworks.items():
             for r in range(1, top_rank + 1):
                 visible.append(Card(color=color, rank=r))
 
-        # Collect cards visible in partners' hands
         for hand in observation.partner_hands.values():
             visible.extend(hand)
 
@@ -71,48 +69,61 @@ class OuterStateAgent(BaseAgent):
                 if self._is_card_guaranteed_playable(own_beliefs[slot].matrix, observation.fireworks):
                     return play_act
 
-        # 2. HINT: If clue tokens are available, hint partner's playable or critical cards
+        # 2. HINT: Provide missing rank/color information for partner's playable or critical cards
         if observation.clue_tokens > 0:
-            # Priority 2A: Inform partner of their lowest rank playable card
-            playable_hints: List[Tuple[int, Action]] = []  # (rank, action)
+            playable_hints: List[Tuple[int, Action]] = []
             for p_id, hand in observation.partner_hands.items():
-                for card in hand:
+                partner_beliefs = self.tracker.beliefs[p_id]
+                for idx, card in enumerate(hand):
                     if observation.fireworks[card.color] == card.rank - 1:
+                        knowledge = partner_beliefs[idx]
+                        if knowledge.is_determined and knowledge.determined_card == card:
+                            continue  # Partner already knows this card
+
+                        rank_known = knowledge.known_rank == card.rank
+                        color_known = knowledge.known_color == card.color
                         rank_hint = Action.reveal_rank(p_id, card.rank)
                         color_hint = Action.reveal_color(p_id, card.color)
-                        if rank_hint in legal:
+
+                        if not rank_known and rank_hint in legal:
                             playable_hints.append((card.rank, rank_hint))
-                        elif color_hint in legal:
+                        elif not color_known and color_hint in legal:
                             playable_hints.append((card.rank, color_hint))
 
             if playable_hints:
-                # Give clue for the lowest rank playable card first
                 playable_hints.sort(key=lambda item: item[0])
                 return playable_hints[0][1]
 
             # Priority 2B: Save a critical unplayable 5 from discard if clue tokens <= 3
             if observation.clue_tokens <= 3:
                 for p_id, hand in observation.partner_hands.items():
-                    for card in hand:
+                    partner_beliefs = self.tracker.beliefs[p_id]
+                    for idx, card in enumerate(hand):
                         if card.rank == 5 and observation.fireworks[card.color] < 5:
-                            save_hint = Action.reveal_rank(p_id, 5)
-                            if save_hint in legal:
-                                return save_hint
+                            if partner_beliefs[idx].known_rank != 5:
+                                save_hint = Action.reveal_rank(p_id, 5)
+                                if save_hint in legal:
+                                    return save_hint
 
         # 3. DISCARD: Discard guaranteed useless cards, or oldest unhinted slot
         discard_actions = [a for a in legal if a.action_type == ActionType.DISCARD]
         if discard_actions:
-            # 3A: Discard guaranteed useless card
             for disc_act in discard_actions:
                 slot = disc_act.card_index
                 if slot is not None and slot < len(own_beliefs):
                     if self._is_card_guaranteed_useless(own_beliefs[slot].matrix, observation.fireworks):
                         return disc_act
 
-            # 3B: Discard oldest card (slot 0)
             return min(discard_actions, key=lambda a: a.card_index if a.card_index is not None else 0)
 
-        # 4. Fallback: play oldest slot
+        # 4. If DISCARD is illegal (clue_tokens == 8), give any legal informational clue instead of guessing
+        clue_actions = [
+            a for a in legal if a.action_type in (ActionType.REVEAL_COLOR, ActionType.REVEAL_RANK)
+        ]
+        if clue_actions:
+            return clue_actions[0]
+
+        # 5. Last-resort fallback
         if play_actions:
             return play_actions[0]
 
@@ -125,18 +136,8 @@ class OuterStateAgent(BaseAgent):
         drawn_card: Optional[Card] = None,
         played_successfully: Optional[bool] = None,
     ) -> None:
-        """Update tracker when cards are played, discarded, or hinted."""
-        if action.action_type == ActionType.PLAY or action.action_type == ActionType.DISCARD:
+        if action.action_type in (ActionType.PLAY, ActionType.DISCARD):
             slot = action.card_index
             if slot is not None and slot < len(self.tracker.beliefs[player_id]):
                 self.tracker.remove_card(player_id, slot)
                 self.tracker.add_card(player_id)
-
-        elif action.action_type == ActionType.REVEAL_COLOR:
-            if action.target_player is not None and action.color is not None:
-                # Reconstruct matches from target hand if visible, or pass from caller
-                pass  # Matches are updated by engine observation hooks
-        elif action.action_type == ActionType.REVEAL_RANK:
-            if action.target_player is not None and action.rank is not None:
-                pass
-            

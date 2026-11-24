@@ -72,6 +72,8 @@ def run_single_game(agent_classes: List[Type[BaseAgent]], seed: int) -> GameResu
             for a in agents:
                 if hasattr(a, "tracker"):
                     a.tracker.observe_color_hint(target, action.color, matches)
+            if hasattr(agents[target], "receive_clue_for_self"):
+                agents[target].receive_clue_for_self(matches, dict(game.state.fireworks))
 
         elif action.action_type == ActionType.REVEAL_RANK and action.target_player is not None and action.rank is not None:
             target = action.target_player
@@ -79,6 +81,8 @@ def run_single_game(agent_classes: List[Type[BaseAgent]], seed: int) -> GameResu
             for a in agents:
                 if hasattr(a, "tracker"):
                     a.tracker.observe_rank_hint(target, action.rank, matches)
+            if hasattr(agents[target], "receive_clue_for_self"):
+                agents[target].receive_clue_for_self(matches, dict(game.state.fireworks))
 
         old_hand_size = len(game.state.hands[curr_p])
         old_deck_size = len(game.state.deck)
