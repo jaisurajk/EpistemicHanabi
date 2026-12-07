@@ -32,6 +32,10 @@ To inspect agent reasoning turn-by-turn, `app.py` implements an interactive Stre
 - **Live $5 \times 5$ `CardKnowledge` Heatmaps:** Renders each hidden hand slot's boolean possibility matrix as a suit-tinted CSS Grid tile board—darkening pruned possibilities, lighting remaining rank/color candidates in their suit color, and highlighting immediately playable cards with glowing emerald `★` indicators.
 - **Side-by-Side Architecture Comparison:** Sidebar controls allow switching between `IntentionalAgent` and `OuterStateAgent`, setting deterministic game seeds (`seed=2026`), toggling player perspective (`P0` / `P1`), and scrubbing turn-by-turn across the game trace.
 
+<img width="1728" height="817" alt="Screenshot 2026-12-07 at 1 21 31 PM" src="https://github.com/user-attachments/assets/102b012b-18ff-4a32-974c-c99f2ce868aa" />
+
+<img width="1727" height="815" alt="Screenshot 2026-12-07 at 1 22 16 PM" src="https://github.com/user-attachments/assets/a34ff238-7ad6-4275-a009-13fd3db3c28b" />
+
 ## 4. Repository Structure
 
 ```text
