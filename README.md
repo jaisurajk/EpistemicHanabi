@@ -2,7 +2,7 @@
 
 **Bidirectional Gricean Pragmatics for Cooperative Game AI** (CMPM 244, UC Santa Cruz)
 
-A modular Python implementation and empirical evaluation of an intentional AI for **Hanabi**, grounded in Eger et al. (2017) and Osawa (2015).
+A modular Python implementation, interactive visualizer, and empirical evaluation of an intentional AI for **Hanabi**, grounded in Eger et al. (2017) and Osawa (2015).
 
 ## 1. Final Benchmark Results (N = 1,000 Paired Games, base_seed=2026)
 
@@ -21,7 +21,18 @@ A modular Python implementation and empirical evaluation of an intentional AI fo
 - **Zero-Strikeout Deductive Baseline (`17.16 +/- 1.82`):** Full visible-card exhaustion + complementary hinting achieves `0.0%` strikeouts.
 - **Tuned Weights:** `play_reward = 10.0`, `critical_save_reward = 6.0`, `redundant_penalty = -5.0`, `irrelevant_penalty = -4.0`, `play_confidence_threshold = 0.35`.
 
-## 3. Repository Structure
+## 3. Interactive Tabletop & Belief Visualizer (`app.py`)
+
+To inspect agent reasoning turn-by-turn, `app.py` implements an interactive Streamlit dashboard modeled directly after **Figure 5** of Eger et al. (2017):
+
+- **Three-Column Tabletop Layout:**
+  - **Left Panel:** Live game telemetry (`Hint tokens left`, `Mistakes made so far`, `Cards left in deck`, `Score`) and a 5-column suit-sorted **Discarded** table.
+  - **Center Board:** Sky-blue card rendering for the partner's visible hand (**Other player**), active firework stacks (**Board**), and the active player's masked `?` cards (**You**) with deduplicated clue tags underneath and live `PragmaticListener` play queues.
+  - **Right Panel:** Chronological **Actions** log highlighting recent moves in bold with faded historical context.
+- **Live $5 \times 5$ `CardKnowledge` Heatmaps:** Renders each hidden hand slot's boolean possibility matrix as a suit-tinted CSS Grid tile board—darkening pruned possibilities, lighting remaining rank/color candidates in their suit color, and highlighting immediately playable cards with glowing emerald `★` indicators.
+- **Side-by-Side Architecture Comparison:** Sidebar controls allow switching between `IntentionalAgent` and `OuterStateAgent`, setting deterministic game seeds (`seed=2026`), toggling player perspective (`P0` / `P1`), and scrubbing turn-by-turn across the game trace.
+
+## 4. Repository Structure
 
 ```text
 EpistemicHanabi/
@@ -29,6 +40,8 @@ EpistemicHanabi/
 |-- requirements.txt
 |-- README.md
 |-- REPORT.md                    # Full CMPM 244 experimental write-up & error analysis
+|-- app.py                       # Interactive Streamlit visualizer (Eger et al. Fig. 5 UI + 5x5 heatmaps)
+|-- demo_trace.py                # Color-coded CLI turn-by-turn belief & pragmatic trace
 |-- src/
 |   |-- card.py                  # Card dataclass, Color/Rank enums, 50-card deck
 |   |-- action.py                # Action dataclass & ActionType enum
@@ -48,7 +61,7 @@ EpistemicHanabi/
 +-- tests/                       # 30 unit tests across engine, epistemic, agents, benchmarks
 ```
 
-## 4. Setup & Reproduction
+## 5. Setup & Reproduction
 
 ```bash
 python3 -m venv cm244 && source cm244/bin/activate && pip install -r requirements.txt
